@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Exit Poll</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.7.2/socket.io.min.js"></script>
+<style>
+:root{--green:#1a472a;--gm:#2d6a4f;--gl:#52b788;--gold:#c9a84c;--gdl:#e9c46a;--cream:#faf8f2;--dark:#0d1b14;--gray:#6b7c6e;--red:#9b2335;--rl:#e63946;--brd:rgba(201,168,76,0.3);}
+*{box-sizing:border-box;margin:0;padding:0;}#ls,#ls *{user-select:none;-webkit-user-select:none;}
+body{font-family:system-ui,sans-serif;background:var(--dark);color:var(--cream);min-height:100vh;}
+/* LOGIN */
+#ls{display:flex;align-items:center;justify-content:center;min-height:100vh;padding:1rem;}
+.lc{background:rgba(255,255,255,0.05);border:1px solid var(--brd);border-radius:14px;padding:2rem;width:100%;max-width:440px;}
+.lc h1{text-align:center;color:var(--gold);margin-bottom:0.2rem;font-size:1.5rem;}
+.lc .sub{text-align:center;color:var(--gray);font-size:0.73rem;margin-bottom:1.8rem;letter-spacing:0.08em;text-transform:uppercase;}
+.f{margin-bottom:1rem;}
+.f label{display:block;font-size:0.72rem;text-transform:uppercase;letter-spacing:0.07em;color:var(--gray);margin-bottom:0.3rem;}
+.f input,.f select{width:100%;background:rgba(255,255,255,0.06);border:1px solid var(--brd);border-radius:7px;color:var(--cream);padding:0.7rem 0.9rem;font-size:0.92rem;outline:none;font-family:inherit;}
+.f input:focus,.f select:focus{border-color:var(--gold);}
+.f select option{background:#0d1b14;}
+.btn{padding:0.75rem 1.4rem;border:none;border-radius:7px;font-weight:700;font-size:0.88rem;cursor:pointer;text-transform:uppercase;letter-spacing:0.04em;transition:all 0.15s;}
+.btn-full{width:100%;}
+.btn-gold{background:linear-gradient(135deg,var(--gold),var(--gdl));color:#0d1b14;}
+.btn-gold:hover{transform:translateY(-1px);}
+.btn-green{background:linear-gradient(135deg,var(--gm),var(--gl));color:#fff;}
+.btn-red{background:linear-gradient(135deg,var(--red),var(--rl));color:#fff;}
+.btn-gray{background:rgba(255,255,255,0.08);color:var(--gray);border:1px solid var(--brd);}
+.btn-gray:hover{border-color:var(--gold);color:var(--gold);}
+.btn-sm{padding:0.38rem 0.75rem;font-size:0.73rem;}
+.em{color:var(--rl);font-size:0.75rem;margin-top:0.6rem;text-align:center;min-height:1.1em;}
+/* role cards */
+.role-cards{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0.5rem;margin-bottom:1.2rem;}
+.role-card{border:2px solid var(--brd);border-radius:10px;padding:0.9rem 0.5rem;text-align:center;cursor:pointer;transition:all 0.15s;background:rgba(255,255,255,0.02);user-select:none;-webkit-user-select:none;}
+.role-card:hover,.role-card.sel{border-color:var(--gold);background:rgba(201,168,76,0.08);}
+.rc-icon{font-size:1.8rem;display:block;margin-bottom:0.3rem;}
+.rc-name{font-size:0.73rem;font-weight:700;}
+.rc-desc{font-size:0.6rem;color:var(--gray);margin-top:0.12rem;}
+/* seggio picker */
+.seggio-pick-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:0.5rem;margin-bottom:1rem;max-height:300px;overflow-y:auto;}
+.seggio-pick-btn{border:2px solid var(--brd);border-radius:8px;padding:0.7rem;text-align:center;cursor:pointer;transition:all 0.15s;background:rgba(255,255,255,0.02);color:var(--cream);font-size:0.85rem;font-weight:600;}
+.seggio-pick-btn:hover,.seggio-pick-btn.sel{border-color:var(--gold);background:rgba(201,168,76,0.1);color:var(--gold);}
+/* HEADER */
+#app{display:none;}
+header{display:flex;align-items:center;justify-content:space-between;padding:0.7rem 1rem;border-bottom:1px solid var(--brd);background:rgba(0,0,0,0.4);position:sticky;top:0;z-index:200;flex-wrap:wrap;gap:0.4rem;}
+.ht{color:var(--gold);font-weight:700;font-size:1rem;}
+.comune-sub{color:var(--gray);font-size:0.7rem;margin-top:0.1rem;}
+.hm{display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;}
+.rb{font-size:0.62rem;letter-spacing:0.08em;text-transform:uppercase;padding:0.22rem 0.6rem;border-radius:100px;}
+.rb-super{background:rgba(201,168,76,0.2);color:var(--gold);border:1px solid var(--gold);}
+.rb-reader{background:rgba(82,183,136,0.15);color:var(--gl);border:1px solid var(--gl);}
+.rb-rapp{background:rgba(116,185,255,0.15);color:#74b9ff;border:1px solid #74b9ff;}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--gl);display:inline-block;margin-right:3px;animation:p 2s infinite;}
+@keyframes p{0%,100%{opacity:1;}50%{opacity:0.3;}}
+/* SETUP */
+#setup-screen{display:none;max-width:720px;margin:2rem auto;padding:1rem;}
+.setup-card{background:rgba(255,255,255,0.04);border:1px solid var(--brd);border-radius:12px;padding:1.5rem;margin-bottom:1rem;}
+.setup-title{color:var(--gold);font-size:1.05rem;font-weight:700;margin-bottom:1rem;}
+.setup-hint{color:var(--gray);font-size:0.74rem;margin-bottom:0.5rem;line-height:1.5;}
+.tag-row{display:flex;flex-wrap:wrap;gap:0.4rem;margin-bottom:0.5rem;min-height:1.5rem;}
+.tag{display:flex;align-items:center;gap:0.3rem;background:rgba(255,255,255,0.07);border:1px solid var(--brd);border-radius:100px;padding:0.25rem 0.6rem 0.25rem 0.75rem;font-size:0.78rem;}
+.tag-x{background:none;border:none;color:var(--gray);cursor:pointer;font-size:0.9rem;line-height:1;padding:0;}
+.tag-x:hover{color:var(--rl);}
+.add-row{display:flex;gap:0.5rem;}
+.add-row input{flex:1;}
+.lista-cand-block{background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.08);border-radius:8px;padding:0.8rem;margin-bottom:0.6rem;}
+.setup-actions{display:flex;gap:0.6rem;flex-wrap:wrap;margin-top:0.5rem;}
+/* OBSERVER */
+#observer-screen{display:none;padding:1.2rem;max-width:1100px;margin:0 auto;}
+.obs-title{color:var(--gold);font-size:1.2rem;font-weight:700;margin-bottom:1.2rem;}
+.obs-global{display:flex;gap:0.6rem;flex-wrap:wrap;margin-bottom:1.8rem;}
+.obs-stat{background:rgba(255,255,255,0.04);border:1px solid var(--brd);border-radius:8px;padding:0.8rem 1rem;text-align:center;min-width:90px;flex:1;}
+.obs-stat-val{font-size:1.9rem;font-weight:700;color:var(--gold);line-height:1;}
+.obs-stat-lbl{font-size:0.6rem;color:var(--gray);text-transform:uppercase;margin-top:0.15rem;}
+.obs-section-title{font-size:0.82rem;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:0.08em;margin-bottom:0.8rem;padding-bottom:0.4rem;border-bottom:1px solid var(--brd);}
+.seggii-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:0.8rem;margin-bottom:1.8rem;}
+.seggio-card{background:rgba(255,255,255,0.03);border:1px solid var(--brd);border-radius:10px;padding:1rem;}
+.seggio-card-title{font-weight:700;font-size:0.88rem;margin-bottom:0.6rem;}
+.seg-bar-row{display:flex;align-items:center;gap:0.4rem;margin-bottom:0.3rem;}
+.seg-bar-lbl{font-size:0.66rem;width:5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.seg-bar-wrap{flex:1;height:11px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden;}
+.seg-bar-fill{height:100%;border-radius:3px;}
+.seg-bar-val{font-size:0.76rem;font-weight:700;min-width:1.2rem;text-align:right;}
+.sum-lista{background:rgba(255,255,255,0.03);border:1px solid var(--brd);border-radius:10px;padding:1rem;margin-bottom:0.8rem;}
+.sum-lista-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.7rem;padding-bottom:0.5rem;border-bottom:1px solid var(--brd);}
+.sum-lista-name{font-size:0.95rem;font-weight:700;}
+.sum-lista-tot{font-size:1.2rem;font-weight:700;}
+.sum-cand-row{display:flex;align-items:center;gap:0.5rem;margin-bottom:0.3rem;}
+.sum-cand-name{font-size:0.74rem;width:10rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0;}
+.sum-bar-wrap{flex:1;height:13px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden;}
+.sum-bar-fill{height:100%;border-radius:3px;transition:width 0.4s;}
+.sum-cand-val{font-size:0.8rem;font-weight:700;min-width:1.5rem;text-align:right;}
+/* MAIN (super + rapp) */
+.ml{display:grid;grid-template-columns:220px 1fr;min-height:calc(100vh - 52px);}
+@media(max-width:620px){.ml{grid-template-columns:1fr;}}
+aside{border-right:1px solid var(--brd);padding:0.9rem;background:rgba(0,0,0,0.2);overflow-y:auto;max-height:calc(100vh - 52px);}
+.slbl{font-size:0.62rem;text-transform:uppercase;letter-spacing:0.12em;color:var(--gray);margin-bottom:0.5rem;}
+.sb{display:flex;align-items:center;gap:0.5rem;width:100%;background:rgba(255,255,255,0.03);border:1px solid rgba(255,255,255,0.07);border-radius:7px;padding:0.6rem 0.7rem;color:var(--cream);font-size:0.82rem;cursor:pointer;margin-bottom:0.35rem;transition:all 0.15s;text-align:left;}
+.sb:hover{border-color:var(--gold);}
+.sb.act{border-color:var(--gold);background:rgba(201,168,76,0.1);color:var(--gdl);}
+.sb.fixed{cursor:default;}
+.snum{width:22px;height:22px;border-radius:50%;background:var(--green);display:flex;align-items:center;justify-content:center;font-size:0.68rem;flex-shrink:0;}
+.sb.act .snum{background:var(--gold);color:#0d1b14;}
+.scnt{margin-left:auto;font-size:0.68rem;color:var(--gray);}
+.sb.act .scnt{color:var(--gold);}
+.gst{font-size:0.68rem;color:var(--gray);}
+.gr{display:flex;justify-content:space-between;margin-bottom:0.25rem;}
+.gv{color:var(--gl);font-weight:600;}
+.lista-block{margin-bottom:0.8rem;}
+.lista-hdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:0.3rem;}
+.lista-hdr-name{font-size:0.7rem;font-weight:700;}
+.lista-hdr-tot{font-size:0.8rem;font-weight:700;}
+.cand-row{display:flex;justify-content:space-between;padding:0.1rem 0 0.1rem 0.5rem;font-size:0.65rem;}
+.cand-name{color:var(--gray);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:140px;}
+.cand-val{font-weight:600;min-width:1.2rem;text-align:right;}
+.mp{padding:1rem;overflow-y:auto;}
+.smb{display:flex;gap:0.5rem;margin-bottom:1rem;flex-wrap:wrap;}
+.smc{background:rgba(255,255,255,0.03);border:1px solid var(--brd);border-radius:7px;padding:0.6rem 0.9rem;text-align:center;min-width:80px;flex:1;}
+.smv{font-size:1.4rem;font-weight:700;color:var(--gold);line-height:1;}
+.sml{font-size:0.58rem;color:var(--gray);text-transform:uppercase;margin-top:0.15rem;}
+.tabs{display:flex;gap:0.2rem;margin-bottom:0.9rem;border-bottom:1px solid var(--brd);flex-wrap:wrap;}
+.tab{font-size:0.68rem;text-transform:uppercase;letter-spacing:0.07em;padding:0.45rem 0.75rem;cursor:pointer;color:var(--gray);border-bottom:2px solid transparent;transition:all 0.15s;background:none;border-left:none;border-right:none;border-top:none;margin-bottom:-1px;}
+.tab:hover{color:var(--cream);}
+.tab.act{color:var(--gold);border-bottom-color:var(--gold);}
+.tp{display:none;}
+.tp.act{display:block;}
+.df{background:rgba(255,255,255,0.03);border:1px solid var(--brd);border-radius:10px;padding:1.1rem;margin-bottom:0.9rem;}
+.dft{color:var(--gold);font-weight:600;font-size:0.95rem;margin-bottom:0.85rem;}
+.fg{display:grid;grid-template-columns:1fr 1fr;gap:0.65rem 0.85rem;}
+@media(max-width:480px){.fg{grid-template-columns:1fr;}}
+.fa{display:flex;gap:0.5rem;margin-top:0.85rem;flex-wrap:wrap;align-items:center;}
+.eb{background:rgba(201,168,76,0.1);border:1px solid var(--gold);border-radius:7px;padding:0.45rem 0.85rem;font-size:0.7rem;color:var(--gold);margin-bottom:0.7rem;display:none;align-items:center;gap:0.5rem;}
+.re{text-align:center;padding:2rem;color:var(--gray);font-size:0.74rem;border:1px dashed rgba(255,255,255,0.1);border-radius:9px;}
+.vc{background:rgba(255,255,255,0.03);border:1px solid var(--brd);border-radius:9px;padding:0.8rem 0.9rem;margin-bottom:0.5rem;display:grid;grid-template-columns:auto 1fr auto;gap:0.65rem;align-items:center;}
+.vc:hover{border-color:rgba(201,168,76,0.35);}
+.vc.nf{animation:fl 0.8s ease;}
+@keyframes fl{0%{background:rgba(82,183,136,0.12);border-color:var(--gl);}100%{}}
+.vn{font-size:1.1rem;font-weight:700;color:var(--gold);min-width:1.5rem;text-align:center;}
+.vbg{display:inline-block;font-size:0.62rem;padding:0.1rem 0.45rem;border-radius:100px;margin-top:0.1rem;border:1px solid;}
+.vact{display:flex;gap:0.3rem;}
+.bi{background:transparent;border:1px solid rgba(255,255,255,0.1);color:var(--gray);border-radius:5px;width:28px;height:28px;cursor:pointer;font-size:0.8rem;display:flex;align-items:center;justify-content:center;transition:all 0.15s;}
+.bi:hover{border-color:var(--rl);color:var(--rl);}
+.bi.ed:hover{border-color:var(--gold);color:var(--gold);}
+.not-setup{text-align:center;padding:3rem 1rem;color:var(--gray);}
+.not-setup h2{color:var(--gold);margin-bottom:0.5rem;}
+#toast{position:fixed;bottom:1.2rem;left:50%;transform:translateX(-50%) translateY(120px);background:var(--gm);color:#fff;padding:0.55rem 1.1rem;border-radius:100px;font-size:0.74rem;transition:transform 0.3s cubic-bezier(.22,1,.36,1);z-index:9999;white-space:nowrap;pointer-events:none;}
+#toast.show{transform:translateX(-50%) translateY(0);}
+#toast.er{background:var(--red);}
+</style>
+</head>
+<body>
+
+<!-- ═══ LOGIN ═══ -->
+<div id="ls">
+  <div class="lc">
+    <h1>&#x1F4CA; Exit Poll</h1>
+    <p class="sub">Sistema di monitoraggio elettorale</p>
+
+    <!-- Step 1: scegli ruolo -->
+    <div id="step1">
+      <div class="f"><label>Seleziona il tuo ruolo</label></div>
+      <div class="role-cards">
+        <div class="role-card" onclick="selRole('reader')" id="rc-reader">
+          <span class="rc-icon">&#x1F441;</span>
+          <div class="rc-name">Osservatore</div>
+          <div class="rc-desc">Solo lettura</div>
+        </div>
+        <div class="role-card" onclick="selRole('rappresentante')" id="rc-rappresentante">
+          <span class="rc-icon">&#x270D;</span>
+          <div class="rc-name">Rappresentante</div>
+          <div class="rc-desc">Inserisce dati</div>
+        </div>
+        <div class="role-card" onclick="selRole('super')" id="rc-super">
+          <span class="rc-icon">&#x2699;</span>
+          <div class="rc-name">Supervisore</div>
+          <div class="rc-desc">Amministratore</div>
+        </div>
+      </div>
+      <div class="em" id="le1"></div>
+    </div>
+
+    <!-- Step 2a: rappresentante sceglie seggio -->
+    <div id="step2-rapp" style="display:none">
+      <div class="f"><label>Seleziona il tuo seggio</label></div>
+      <div class="seggio-pick-grid" id="seggio-pick-grid"></div>
+      <div style="display:flex;gap:0.5rem">
+        <button class="btn btn-gray" onclick="backStep1()" style="flex:1">&#x2190; Indietro</button>
+        <button class="btn btn-gold" onclick="doLogin()" style="flex:2">Accedi</button>
+      </div>
+      <div class="em" id="le2"></div>
+    </div>
+
+    <!-- Step 2b: super/reader inserisce password -->
+    <div id="step2-other" style="display:none">
+      <div class="f">
+        <label>Password</label>
+        <input type="password" id="lp" placeholder="Password (lascia vuoto se non richiesta)">
+      </div>
+      <div style="display:flex;gap:0.5rem">
+        <button class="btn btn-gray" onclick="backStep1()" style="flex:1">&#x2190; Indietro</button>
+        <button class="btn btn-gold" onclick="doLogin()" style="flex:2">Accedi</button>
+      </div>
+      <div class="em" id="le3"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ APP ═══ -->
+<div id="app">
+  <header>
+    <div>
+      <div class="ht">&#x1F4CA; Exit Poll</div>
+      <div class="comune-sub" id="comune-sub"></div>
+    </div>
+    <div class="hm">
+      <span style="font-size:0.7rem;color:var(--gray)"><span class="dot"></span><span id="ss">In sync</span></span>
+      <span id="seggio-hdr" style="font-size:0.7rem;color:#74b9ff;display:none"></span>
+      <span id="rb" class="rb"></span>
+      <button class="btn btn-gray btn-sm" id="btn-setup" onclick="showSetup()" style="display:none">&#x2699; Configura</button>
+      <button class="btn btn-gray btn-sm" onclick="doLogout()">Esci</button>
+    </div>
+  </header>
+
+  <!-- SETUP (solo super) -->
+  <div id="setup-screen">
+    <div class="setup-card">
+      <div class="setup-title">&#x2699;&#xFE0F; Configurazione Elezione</div>
+      <div class="f"><label>Nome del Comune</label><input type="text" id="s-comune" placeholder="Es. San Pietro in Lama" maxlength="80"></div>
+    </div>
+    <div class="setup-card">
+      <div class="setup-title">&#x1F3DB; Sezioni / Seggi</div>
+      <div class="setup-hint">Aggiungi i seggi uno per uno (premi Invio o il pulsante).</div>
+      <div class="tag-row" id="seggi-tags"></div>
+      <div class="add-row">
+        <input type="text" id="s-seg-inp" placeholder="Es. Seggio 1 — Scuola Elementare" maxlength="60">
+        <button class="btn btn-green btn-sm" onclick="addSeg()">+ Aggiungi</button>
+      </div>
+    </div>
+    <div class="setup-card">
+      <div class="setup-title">&#x1F4CB; Liste e Candidati</div>
+      <div class="setup-hint">Aggiungi prima le liste, poi i candidati per ciascuna lista.</div>
+      <div id="liste-builder"></div>
+      <div class="add-row" style="margin-top:0.6rem">
+        <input type="text" id="s-lista-inp" placeholder="Nome lista" maxlength="60">
+        <button class="btn btn-green btn-sm" onclick="addLista()">+ Lista</button>
+      </div>
+    </div>
+    <div class="setup-actions">
+      <button class="btn btn-gold" onclick="saveSetup()">&#x1F4BE; Salva Configurazione</button>
+      <button class="btn btn-red btn-sm" onclick="confirmReset()">&#x1F5D1; Azzera Voti</button>
+    </div>
+    <div class="em" id="setup-err"></div>
+  </div>
+
+  <!-- OBSERVER VIEW (solo reader) -->
+  <div id="observer-screen">
+    <div style="padding:1.2rem;max-width:1100px;margin:0 auto">
+      <div class="obs-title">Risultati — <span id="obs-comune"></span></div>
+      <div class="obs-global" id="obs-global"></div>
+      <div class="obs-section-title">Risultati per Sezione</div>
+      <div class="seggii-grid" id="obs-seggii" style="margin-bottom:1.8rem"></div>
+      <div class="obs-section-title">Preferenze per Lista</div>
+      <div id="obs-liste"></div>
+    </div>
+  </div>
+
+  <!-- MAIN (super + rappresentante) -->
+  <div id="main-screen" style="display:none">
+    <div class="ml">
+      <aside>
+        <div class="slbl">Sezioni / Seggi</div>
+        <div id="seggi-nav"></div>
+        <hr style="border:none;border-top:1px solid var(--brd);margin:0.7rem 0">
+        <div class="gst">
+          <div class="slbl" style="margin-bottom:0.4rem">Totale Globale</div>
+          <div class="gr"><span>Schede totali</span><span class="gv" id="gt">0</span></div>
+          <hr style="border:none;border-top:1px solid var(--brd);margin:0.5rem 0;opacity:0.4">
+          <div id="sidebar-liste"></div>
+        </div>
+      </aside>
+      <main class="mp">
+        <div class="smb" id="smb"></div>
+        <div class="tabs">
+          <button class="tab act" id="tbi" onclick="showT('ti',this)">Inserimento</button>
+          <button class="tab" onclick="showT('tl',this)">Voti Inseriti</button>
+          <button class="tab" onclick="showT('ts',this)">Riepilogo</button>
+        </div>
+        <div class="tp act" id="ti">
+          <div class="eb" id="eb">&#x270F; Modifica #<span id="eil"></span>&nbsp;<a href="#" onclick="cancelEdit()" style="color:var(--gold)">Annulla</a></div>
+          <div class="df">
+            <div class="dft">Nuovo Scrutinio — <span id="isn">—</span></div>
+            <div class="fg">
+              <div class="f"><label>Lista</label>
+                <select id="fl" onchange="updCand()"><option value="">— Seleziona —</option></select>
+              </div>
+              <div class="f"><label>Candidato</label>
+                <select id="fc"><option value="">— Prima seleziona lista —</option></select>
+              </div>
+              <div class="f"><label>Tipo Scheda</label>
+                <select id="ft">
+                  <option value="valida">Scheda valida</option>
+                  <option value="bianca">Scheda bianca</option>
+                  <option value="nulla">Scheda nulla</option>
+                </select>
+              </div>
+              <div class="f"><label>Note</label>
+                <input type="text" id="fn" placeholder="opzionale..." maxlength="80">
+              </div>
+            </div>
+            <div class="fa">
+              <button class="btn btn-green" id="sbtn" onclick="submitV()" style="padding:0.6rem 1.4rem;">+ Aggiungi</button>
+              <button class="btn btn-gray btn-sm" onclick="cancelEdit()">Pulisci</button>
+            </div>
+          </div>
+        </div>
+        <div class="tp" id="tl">
+          <div style="font-size:0.72rem;color:var(--gray);margin-bottom:0.7rem"><span id="lsn">—</span>&nbsp;<span style="color:var(--gl)">&#x25CF; live</span></div>
+          <div id="vct"></div>
+        </div>
+        <div class="tp" id="ts"><div id="sct"></div></div>
+      </main>
+    </div>
+  </div>
+
+  <div id="not-setup-screen" style="display:none">
+    <div class="not-setup"><h2>Configurazione necessaria</h2><p>Il sistema non è ancora configurato.<br>Contatta il Supervisore.</p></div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+const COLORS=['#52b788','#f4a0aa','#74b9ff','#ffeaa7','#fd79a8','#a29bfe','#fdcb6e','#81ecec'];
+const PASS_SUPER='';
+const lc=i=>COLORS[i%COLORS.length];
+
+let role=null, selRole_=null, selSeggioId=null;
+let cfg={comune:'',setup_done:'0',liste:[],seggi:[],candidati:[]};
+let votes=[], currentSeggio=null, editId=null;
+let setupSeggi=[], setupListe=[];
+
+const socket=io({transports:['polling','websocket']});
+socket.on('connect',()=>sync(true));
+socket.on('disconnect',()=>sync(false));
+socket.on('voto_aggiunto',v=>{if(!votes.find(x=>x.id===v.id)){votes.push(v);rAll(v.id);toast('Nuova scheda — '+v.seggio_nome);}});
+socket.on('voto_aggiornato',v=>{const i=votes.findIndex(x=>x.id===v.id);if(i!==-1){votes[i]=v;rAll();}});
+socket.on('voto_eliminato',({id})=>{votes=votes.filter(v=>v.id!==id);rAll();toast('Scheda rimossa');});
+socket.on('config_updated',c=>{cfg=c;votes=[];reloadVotes().then(()=>renderScreens());});
+socket.on('voti_reset',()=>{votes=[];rAll();rObs();toast('Voti azzerati');});
+
+function sync(ok){document.getElementById('ss').textContent=ok?'In sync':'Disconnesso';document.querySelector('.dot').style.background=ok?'var(--gl)':'var(--rl)';}
+
+// ── LOGIN ────────────────────────────────────────────────
+async function selRole(r){
+  selRole_=r;
+  document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('rc-'+r).classList.add('sel');
+  await goStep2();
+}
+
+async function goStep2(){
+  if(!selRole_){document.getElementById('le1').textContent='Seleziona un ruolo';return;}
+  document.getElementById('le1').textContent='';
+  if(selRole_==='super'){
+    // Supervisore: login diretto senza password step, poi va subito al pannello setup
+    const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({role:'super',password:PASS_SUPER})});
+    const d=await r.json();
+    if(d.ok){
+      role='super';
+      document.getElementById('ls').style.display='none';
+      document.getElementById('app').style.display='block';
+      const b=document.getElementById('rb');
+      b.textContent='⚙ Supervisore'; b.className='rb rb-super';
+      document.getElementById('btn-setup').style.display='';
+      const cr=await fetch('/api/config');cfg=await cr.json();
+      const vr=await fetch('/api/voti');votes=await vr.json();
+      showSetup();
+    } else {
+      document.getElementById('le1').textContent='Accesso negato';
+    }
+    return;
+  }
+  if(selRole_==='rappresentante'){
+    // usa la route pubblica — non richiede autenticazione
+    const r=await fetch('/api/public/seggi');
+    const c=await r.json();
+    if(c.setup_done!=='1'||!c.seggi||!c.seggi.length){
+      document.getElementById('le1').textContent='Nessun seggio configurato — contatta il Supervisore';return;
+    }
+    cfg=c;
+    const grid=document.getElementById('seggio-pick-grid');
+    grid.innerHTML=cfg.seggi.map(s=>`<div class="seggio-pick-btn" onclick="pickSeg(${s.id},this)">${s.nome}</div>`).join('');
+    selSeggioId=null;
+    document.getElementById('step1').style.display='none';
+    document.getElementById('step2-rapp').style.display='block';
+  } else {
+    // Osservatore
+    document.getElementById('step1').style.display='none';
+    document.getElementById('step2-other').style.display='block';
+    setTimeout(()=>document.getElementById('lp').focus(),100);
+  }
+}
+
+function pickSeg(id,el){
+  selSeggioId=id;
+  document.querySelectorAll('.seggio-pick-btn').forEach(b=>b.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function backStep1(){
+  document.getElementById('step1').style.display='block';
+  document.getElementById('step2-rapp').style.display='none';
+  document.getElementById('step2-other').style.display='none';
+}
+
+async function doLogin(){
+  if(selRole_==='rappresentante'&&!selSeggioId){document.getElementById('le2').textContent='Seleziona il tuo seggio';return;}
+  const pwd=selRole_!=='rappresentante'?(document.getElementById('lp')?.value||''):'';
+  const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({role:selRole_,password:pwd,seggio_id:selSeggioId})});
+  const d=await r.json();
+  if(d.ok){
+    role=d.role;
+    document.getElementById('ls').style.display='none';
+    document.getElementById('app').style.display='block';
+    const b=document.getElementById('rb');
+    const lbl={'super':'⚙ Supervisore','reader':'👁 Osservatore','rappresentante':'✍ Rappresentante'};
+    const cls={'super':'rb-super','reader':'rb-reader','rappresentante':'rb-rapp'};
+    b.textContent=lbl[role];b.className='rb '+cls[role];
+    if(role==='super') document.getElementById('btn-setup').style.display='';
+    const cr=await fetch('/api/config');cfg=await cr.json();
+    const vr=await fetch('/api/voti');votes=await vr.json();
+    if(role==='rappresentante'){
+      currentSeggio=cfg.seggi.find(s=>s.id===selSeggioId)||null;
+      if(currentSeggio){
+        document.getElementById('seggio-hdr').textContent='✍ '+currentSeggio.nome;
+        document.getElementById('seggio-hdr').style.display='';
+      }
+    } else {
+      currentSeggio=cfg.seggi[0]||null;
+    }
+    renderScreens();
+  } else {
+    const el=selRole_==='rappresentante'?'le2':'le3';
+    document.getElementById(el).textContent='Password errata';
+  }
+}
+
+async function doLogout(){
+  await fetch('/api/logout',{method:'POST'});
+  role=null;selRole_=null;selSeggioId=null;votes=[];currentSeggio=null;
+  cfg={comune:'',setup_done:'0',liste:[],seggi:[],candidati:[]};
+  ['step1','step2-rapp','step2-other'].forEach(id=>document.getElementById(id).style.display=id==='step1'?'block':'none');
+  document.querySelectorAll('.role-card').forEach(c=>c.classList.remove('sel'));
+  document.getElementById('app').style.display='none';
+  document.getElementById('ls').style.display='flex';
+  document.getElementById('btn-setup').style.display='none';
+  document.getElementById('seggio-hdr').style.display='none';
+  if(document.getElementById('lp')) document.getElementById('lp').value='';
+}
+
+async function reloadVotes(){const r=await fetch('/api/voti');votes=await r.json();}
+
+// ── ROUTING ──────────────────────────────────────────────
+function renderScreens(){
+  ['setup-screen','observer-screen','main-screen','not-setup-screen'].forEach(id=>{
+    document.getElementById(id).style.display='none';
+  });
+  document.getElementById('comune-sub').textContent=cfg.comune||'';
+  if(cfg.setup_done!=='1'){
+    if(role==='super') showSetup();
+    else document.getElementById('not-setup-screen').style.display='block';
+    return;
+  }
+  if(role==='super'){
+    showSetup();
+  } else if(role==='reader'){
+    document.getElementById('observer-screen').style.display='block';
+    rObs();
+  } else {
+    // rappresentante
+    document.getElementById('main-screen').style.display='block';
+    buildNav();
+    buildListaSel();
+    rAll();
+  }
+}
+
+function buildNav(){
+  const nav=document.getElementById('seggi-nav');
+  if(role==='rappresentante'){
+    nav.innerHTML=currentSeggio?`<div class="sb act fixed"><span class="snum">&#x25CF;</span>${currentSeggio.nome}<span class="scnt" id="sc-${currentSeggio.id}">${votes.filter(v=>v.seggio_id===currentSeggio.id).length}</span></div>`:'';
+  } else {
+    nav.innerHTML=cfg.seggi.map((s,i)=>`<button class="sb ${currentSeggio&&currentSeggio.id===s.id?'act':''}" id="sb-${s.id}" onclick="selSeg(${s.id})"><span class="snum">${i+1}</span>${s.nome}<span class="scnt" id="sc-${s.id}">${votes.filter(v=>v.seggio_id===s.id).length}</span></button>`).join('');
+  }
+}
+
+function buildListaSel(){
+  const fl=document.getElementById('fl');
+  fl.innerHTML='<option value="">— Seleziona —</option>';
+  cfg.liste.forEach(l=>{const o=document.createElement('option');o.value=l.id;o.textContent=l.nome;fl.appendChild(o);});
+}
+
+function selSeg(id){
+  if(role==='rappresentante')return;
+  currentSeggio=cfg.seggi.find(s=>s.id===id)||null;
+  cancelEdit();
+  cfg.seggi.forEach(s=>{const b=document.getElementById('sb-'+s.id);if(b)b.classList.toggle('act',s.id===id);});
+  rAll();
+}
+
+// ── OBSERVER ─────────────────────────────────────────────
+function rObs(){
+  if(cfg.setup_done!=='1')return;
+  document.getElementById('obs-comune').textContent=cfg.comune||'';
+  const tot=votes.length;
+  let gh=`<div class="obs-stat"><div class="obs-stat-val">${tot}</div><div class="obs-stat-lbl">Totale schede</div></div>`;
+  cfg.liste.forEach((l,li)=>{
+    const n=votes.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length;
+    gh+=`<div class="obs-stat"><div class="obs-stat-val" style="color:${lc(li)}">${n}</div><div class="obs-stat-lbl" style="color:${lc(li)}">${l.nome}</div></div>`;
+  });
+  gh+=`<div class="obs-stat"><div class="obs-stat-val" style="color:var(--gray)">${votes.filter(v=>v.tipo!=='valida').length}</div><div class="obs-stat-lbl">Bianche/Nulle</div></div>`;
+  document.getElementById('obs-global').innerHTML=gh;
+  // seggii
+  let sh='';
+  cfg.seggi.forEach(s=>{
+    const sv=votes.filter(v=>v.seggio_id===s.id);
+    const mx=Math.max(...cfg.liste.map(l=>sv.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length),1);
+    sh+=`<div class="seggio-card"><div class="seggio-card-title">${s.nome} <span style="font-size:0.68rem;color:var(--gray);font-weight:400">(${sv.length} schede)</span></div>`;
+    // lista bars + candidates per lista
+    cfg.liste.forEach((l,li)=>{
+      const n=sv.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length;
+      const col=lc(li);
+      sh+=`<div class="seg-bar-row"><span class="seg-bar-lbl" style="color:${col};font-weight:700">${l.nome}</span><div class="seg-bar-wrap"><div class="seg-bar-fill" style="width:${Math.round(n/mx*100)}%;background:${col}"></div></div><span class="seg-bar-val" style="color:${col}">${n}</span></div>`;
+      // candidates for this lista in this seggio
+      const cands=cfg.candidati.filter(c=>c.lista_id===l.id);
+      const cmx=Math.max(...cands.map(c=>sv.filter(v=>v.candidato_id===c.id&&v.tipo==='valida').length),1);
+      cands.forEach(c=>{
+        const cv=sv.filter(v=>v.candidato_id===c.id&&v.tipo==='valida').length;
+        if(cv>0) sh+=`<div style="display:flex;align-items:center;gap:0.3rem;padding:0.08rem 0 0.08rem 0.6rem"><span style="font-size:0.62rem;color:var(--gray);width:5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${c.nome}</span><div style="flex:1;height:7px;background:rgba(255,255,255,0.05);border-radius:2px;overflow:hidden"><div style="height:100%;width:${Math.round(cv/cmx*100)}%;background:${col};opacity:0.6;border-radius:2px"></div></div><span style="font-size:0.62rem;color:${col};min-width:1rem;text-align:right">${cv}</span></div>`;
+      });
+    });
+    sh+='</div>';
+  });
+  document.getElementById('obs-seggii').innerHTML=sh;
+  // liste
+  let lh='';
+  cfg.liste.forEach((l,li)=>{
+    const col=lc(li),tot=votes.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length;
+    const tallied=cfg.candidati.filter(c=>c.lista_id===l.id).map(c=>({nome:c.nome,n:votes.filter(v=>v.candidato_id===c.id&&v.tipo==='valida').length})).sort((a,b)=>b.n-a.n);
+    const mx=Math.max(...tallied.map(x=>x.n),1);
+    lh+=`<div class="sum-lista"><div class="sum-lista-hdr"><span class="sum-lista-name" style="color:${col}">${l.nome}</span><span class="sum-lista-tot" style="color:${col}">${tot} voti</span></div>`;
+    if(tallied.length) tallied.forEach(({nome,n})=>{lh+=`<div class="sum-cand-row"><span class="sum-cand-name" style="color:var(--cream)">${nome}</span><div class="sum-bar-wrap"><div class="sum-bar-fill" style="width:${Math.round(n/mx*100)}%;background:${col}"></div></div><span class="sum-cand-val" style="color:${col}">${n}</span></div>`;});
+    else lh+='<div style="font-size:0.72rem;color:var(--gray)">Nessun candidato</div>';
+    lh+='</div>';
+  });
+  document.getElementById('obs-liste').innerHTML=lh;
+}
+
+// ── MAIN RENDER ──────────────────────────────────────────
+function updCand(pre){
+  const lid=parseInt(document.getElementById('fl').value),sel=document.getElementById('fc');
+  sel.innerHTML='<option value="">— Nessuna preferenza —</option>';
+  if(lid) cfg.candidati.filter(c=>c.lista_id===lid).forEach(c=>{const o=document.createElement('option');o.value=c.id;o.textContent=c.nome;sel.appendChild(o);});
+  if(pre) sel.value=pre;
+}
+
+function rAll(nid){
+  if(cfg.setup_done!=='1')return;
+  const seg=currentSeggio,sv=seg?votes.filter(v=>v.seggio_id===seg.id):[];
+  document.getElementById('isn').textContent=seg?seg.nome:'—';
+  document.getElementById('lsn').textContent=seg?seg.nome:'—';
+  document.getElementById('gt').textContent=votes.length;
+  // nav counts
+  cfg.seggi.forEach(s=>{const el=document.getElementById('sc-'+s.id);if(el)el.textContent=votes.filter(v=>v.seggio_id===s.id).length;});
+  // summary bar
+  let smbH=`<div class="smc"><div class="smv">${sv.length}</div><div class="sml">Schede</div></div>`;
+  cfg.liste.forEach((l,li)=>{const n=sv.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length;smbH+=`<div class="smc"><div class="smv" style="color:${lc(li)}">${n}</div><div class="sml" style="color:${lc(li)}">${l.nome}</div></div>`;});
+  smbH+=`<div class="smc"><div class="smv" style="color:var(--gray)">${sv.filter(v=>v.tipo!=='valida').length}</div><div class="sml">Bianche/Nulle</div></div>`;
+  document.getElementById('smb').innerHTML=smbH;
+  // sidebar
+  let sh='';
+  cfg.liste.forEach((l,li)=>{
+    const col=lc(li),tot=votes.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length;
+    sh+=`<div class="lista-block"><div class="lista-hdr"><span class="lista-hdr-name" style="color:${col}">${l.nome}</span><span class="lista-hdr-tot" style="color:${col}">${tot}</span></div>`;
+    cfg.candidati.filter(c=>c.lista_id===l.id).forEach(c=>{const cv=votes.filter(v=>v.candidato_id===c.id&&v.tipo==='valida').length;sh+=`<div class="cand-row"><span class="cand-name">${c.nome}</span><span class="cand-val" style="color:${col}">${cv}</span></div>`;});
+    sh+='</div>';
+  });
+  document.getElementById('sidebar-liste').innerHTML=sh;
+  rList(nid);
+  if(document.getElementById('ts').classList.contains('act'))rSum();
+  if(role==='reader')rObs();
+}
+
+function rList(nid){
+  const c=document.getElementById('vct');
+  if(!currentSeggio){c.innerHTML='<div class="re">Seleziona un seggio.</div>';return;}
+  const sv=votes.filter(v=>v.seggio_id===currentSeggio.id);
+  if(!sv.length){c.innerHTML='<div class="re">Nessuna scheda inserita per questo seggio.</div>';return;}
+  c.innerHTML=sv.map((v,i)=>{
+    const li=cfg.liste.findIndex(l=>l.id===v.lista_id),col=li>=0?lc(li):'var(--gray)';
+    const badge=v.lista_nome?`<span class="vbg" style="color:${col};border-color:${col};background:${col}22">${v.lista_nome}</span>`:'';
+    const ico=v.tipo==='valida'?'&#x2705;':v.tipo==='bianca'?'&#x2B1C;':'&#x274C;';
+    return `<div class="vc${v.id===nid?' nf':''}"><div class="vn">${i+1}</div><div><div style="font-weight:700;font-size:0.87rem">${ico} ${v.tipo.charAt(0).toUpperCase()+v.tipo.slice(1)}</div>${badge}<div style="font-size:0.8rem;color:var(--cream);margin-top:0.12rem">${v.candidato_nome||'—'}</div><div style="font-size:0.64rem;color:var(--gray);margin-top:0.08rem">${v.operatore||'?'} · ${v.creato_il||''}${v.note?' · '+v.note:''}</div></div><div class="vact"><button class="bi ed" onclick="editV(${v.id})">&#x270F;</button><button class="bi" onclick="delV(${v.id})">&#x1F5D1;</button></div></div>`;
+  }).join('');
+}
+
+function rSum(){
+  let h='<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:0.8rem;margin-bottom:1rem">';
+  cfg.seggi.forEach(s=>{
+    const sv=votes.filter(v=>v.seggio_id===s.id),mx=Math.max(...cfg.liste.map(l=>sv.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length),1);
+    h+=`<div class="df"><div class="dft">${s.nome}</div><div style="font-size:0.72rem;color:var(--gray);margin-bottom:0.5rem">Totale: <strong style="color:var(--cream)">${sv.length}</strong></div>`;
+    cfg.liste.forEach((l,li)=>{const n=sv.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length;h+=`<div style="display:flex;align-items:center;gap:0.4rem;margin-bottom:0.3rem"><span style="font-size:0.66rem;width:5rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:${lc(li)}">${l.nome}</span><div style="flex:1;height:11px;background:rgba(255,255,255,0.05);border-radius:3px;overflow:hidden"><div style="height:100%;width:${Math.round(n/mx*100)}%;background:${lc(li)};border-radius:3px"></div></div><span style="font-size:0.76rem;color:${lc(li)};min-width:1.2rem;text-align:right">${n}</span></div>`;});
+    h+='</div>';
+  });
+  h+='</div>';
+  cfg.liste.forEach((l,li)=>{
+    const col=lc(li),tot=votes.filter(v=>v.lista_id===l.id&&v.tipo==='valida').length;
+    const tallied=cfg.candidati.filter(c=>c.lista_id===l.id).map(c=>({nome:c.nome,n:votes.filter(v=>v.candidato_id===c.id&&v.tipo==='valida').length})).sort((a,b)=>b.n-a.n);
+    const mx=Math.max(...tallied.map(x=>x.n),1);
+    h+=`<div class="sum-lista"><div class="sum-lista-hdr"><span class="sum-lista-name" style="color:${col}">${l.nome}</span><span class="sum-lista-tot" style="color:${col}">${tot} voti</span></div>`;
+    if(tallied.length) tallied.forEach(({nome,n})=>{h+=`<div class="sum-cand-row"><span class="sum-cand-name" style="color:var(--cream)">${nome}</span><div class="sum-bar-wrap"><div class="sum-bar-fill" style="width:${Math.round(n/mx*100)}%;background:${col}"></div></div><span class="sum-cand-val" style="color:${col}">${n}</span></div>`;});
+    else h+='<div style="font-size:0.72rem;color:var(--gray)">Nessun candidato</div>';
+    h+='</div>';
+  });
+  document.getElementById('sct').innerHTML=h;
+}
+
+// ── CRUD ─────────────────────────────────────────────────
+async function submitV(){
+  if(!currentSeggio){toast('Nessun seggio',true);return;}
+  const lista_id=parseInt(document.getElementById('fl').value)||null;
+  const tipo=document.getElementById('ft').value;
+  if(tipo==='valida'&&!lista_id){toast('Seleziona una lista per schede valide',true);return;}
+  const body={seggio_id:currentSeggio.id,lista_id,candidato_id:parseInt(document.getElementById('fc').value)||null,tipo,note:document.getElementById('fn').value.trim()};
+  if(editId){
+    const r=await fetch('/api/voti/'+editId,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok){toast('Aggiornato');cancelEdit();}
+  } else {
+    const r=await fetch('/api/voti',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(r.ok){toast('Aggiunto');cancelEdit();}
+  }
+}
+async function delV(id){if(!confirm('Eliminare?'))return;await fetch('/api/voti/'+id,{method:'DELETE'});}
+function editV(id){
+  const v=votes.find(x=>x.id===id);if(!v)return;
+  editId=id;
+  document.getElementById('fl').value=v.lista_id||'';
+  document.getElementById('ft').value=v.tipo||'valida';
+  document.getElementById('fn').value=v.note||'';
+  updCand(v.candidato_id);
+  document.getElementById('eb').style.display='flex';
+  document.getElementById('eil').textContent=id;
+  document.getElementById('sbtn').textContent='Salva Modifica';
+  showT('ti',document.getElementById('tbi'));
+}
+function cancelEdit(){
+  editId=null;
+  document.getElementById('fl').value='';document.getElementById('ft').value='valida';document.getElementById('fn').value='';
+  updCand();document.getElementById('eb').style.display='none';document.getElementById('sbtn').textContent='+ Aggiungi';
+}
+function showT(id,btn){
+  document.querySelectorAll('.tp').forEach(p=>p.classList.remove('act'));
+  document.querySelectorAll('.tab').forEach(b=>b.classList.remove('act'));
+  document.getElementById(id).classList.add('act');btn.classList.add('act');
+  if(id==='ts')rSum();if(id==='tl')rList();
+}
+
+// ── SETUP ────────────────────────────────────────────────
+function showSetup(){
+  setupSeggi=cfg.seggi.map(s=>({nome:s.nome}));
+  setupListe=cfg.liste.map(l=>({nome:l.nome,candidati:cfg.candidati.filter(c=>c.lista_id===l.id).map(c=>({nome:c.nome}))}));
+  document.getElementById('s-comune').value=cfg.comune||'';
+  document.getElementById('setup-err').textContent='';
+  renderSetup();
+  ['setup-screen','observer-screen','main-screen','not-setup-screen'].forEach(id=>document.getElementById(id).style.display=id==='setup-screen'?'block':'none');
+}
+function hideSetup(){document.getElementById('setup-screen').style.display='none';renderScreens();}
+function renderSetup(){
+  document.getElementById('seggi-tags').innerHTML=setupSeggi.map((s,i)=>`<span class="tag">${s.nome}<button class="tag-x" onclick="rmSeg(${i})">&#x2715;</button></span>`).join('');
+  document.getElementById('liste-builder').innerHTML=setupListe.map((l,li)=>`<div class="lista-cand-block"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:0.5rem"><span style="font-size:0.78rem;font-weight:700;color:${lc(li)}">${l.nome}</span><button class="btn btn-gray btn-sm" onclick="rmLista(${li})" style="padding:0.2rem 0.5rem;font-size:0.65rem">&#x2715;</button></div><div class="tag-row">${l.candidati.map((c,ci)=>`<span class="tag">${c.nome}<button class="tag-x" onclick="rmCand(${li},${ci})">&#x2715;</button></span>`).join('')}</div><div class="add-row"><input type="text" id="ci-${li}" placeholder="Nome candidato..." maxlength="60"><button class="btn btn-green btn-sm" onclick="addCand(${li})">+ Candidato</button></div></div>`).join('');
+}
+function addSeg(){const i=document.getElementById('s-seg-inp');const v=i.value.trim();if(!v)return;setupSeggi.push({nome:v});i.value='';renderSetup();}
+function rmSeg(i){setupSeggi.splice(i,1);renderSetup();}
+function addLista(){const i=document.getElementById('s-lista-inp');const v=i.value.trim();if(!v)return;setupListe.push({nome:v,candidati:[]});i.value='';renderSetup();}
+function rmLista(i){setupListe.splice(i,1);renderSetup();}
+function addCand(li){const i=document.getElementById('ci-'+li);const v=i.value.trim();if(!v)return;setupListe[li].candidati.push({nome:v});i.value='';renderSetup();}
+function rmCand(li,ci){setupListe[li].candidati.splice(ci,1);renderSetup();}
+async function saveSetup(){
+  const comune=document.getElementById('s-comune').value.trim();
+  if(!comune){document.getElementById('setup-err').textContent='Inserire il nome del comune';return;}
+  if(!setupSeggi.length){document.getElementById('setup-err').textContent='Inserire almeno un seggio';return;}
+  if(!setupListe.length){document.getElementById('setup-err').textContent='Inserire almeno una lista';return;}
+  const candidati=[];setupListe.forEach((l,li)=>l.candidati.forEach(c=>candidati.push({lista_idx:li,nome:c.nome})));
+  const r=await fetch('/api/setup',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({comune,liste:setupListe.map(l=>({nome:l.nome})),seggi:setupSeggi,candidati})});
+  const d=await r.json();
+  if(d.ok){toast('Salvato!');const cr=await fetch('/api/config');cfg=await cr.json();const vr=await fetch('/api/voti');votes=await vr.json();currentSeggio=cfg.seggi[0]||null;hideSetup();}
+  else document.getElementById('setup-err').textContent=d.msg||'Errore';
+}
+async function confirmReset(){if(!confirm('Azzerare TUTTI i voti?'))return;const r=await fetch('/api/reset_voti',{method:'POST'});if((await r.json()).ok)toast('Voti azzerati');}
+
+function toast(msg,err=false){
+  const t=document.getElementById('toast');t.textContent=msg;t.className='show'+(err?' er':'');
+  clearTimeout(window._tt);window._tt=setTimeout(()=>t.className='',2800);
+}
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Enter')return;
+  if(document.getElementById('step2-other').style.display!=='none'&&document.getElementById('ls').style.display!=='none')doLogin();
+  if(document.activeElement.id==='s-seg-inp')addSeg();
+  if(document.activeElement.id==='s-lista-inp')addLista();
+  const m=document.activeElement.id.match(/^ci-(\d+)$/);if(m)addCand(parseInt(m[1]));
+});
+</script>
+</body>
+</html>
